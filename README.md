@@ -104,6 +104,12 @@ The cookie holds a random token, and only its SHA-256 hash is stored. This is wh
 **6. Dates are strings in Lahore local time.**
 `Reservation.date` is `YYYY-MM-DD` and `time` is `HH:MM`, both in Asia/Karachi time. A booking is a wall-clock time at a physical place, so storing it as UTC would only add bugs. Every "today" check uses `Intl.DateTimeFormat(..., { timeZone: "Asia/Karachi" })`.
 
+**7. Errors become messages, not crashes.**
+Every form action runs through `guard()` (`src/lib/safe-action.ts`). If something unexpected fails, such as the database being down, the form shows a friendly message and keeps what the guest typed. `redirect()` still works, and the real error is logged on the server only. Error screens sit at three levels: `(site)/error.tsx` for a page (header and footer stay), `app/error.tsx` for the site layout, and `global-error.tsx` with inline styles for the root layout. The admin panel has its own. They say when the guest is offline and show a reference id that matches the Vercel logs. Page metadata falls back to defaults if settings can't load, so a database outage never breaks the page head.
+
+**8. SEO from one helper.**
+`pageMetadata()` (`src/lib/seo.ts`) gives each public page its own title, description, canonical URL and share card, using the hero photo from Admin > Settings. Structured data: `CafeOrCoffeeShop` (hours, address, map, booking link) and `WebSite` on the home page, `Menu` with every dish and price on `/menu`, `FAQPage` on `/faq`, and breadcrumbs on inner pages. The sitemap uses the last settings edit as `lastModified` and lists gallery photos. robots.txt keeps `/admin`, `/account` and `/api/` out, and account and sign-in pages are `noindex`. There's also a web manifest.
+
 ---
 
 ## Local development

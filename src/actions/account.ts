@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@lib/prisma";
 import { rateLimit } from "@lib/rate-limit";
+import { guard } from "@lib/safe-action";
 import { notifyTo } from "@lib/notify";
 import { bookingCancelledEmail, sendEmail } from "@lib/email";
 import { siteUrl } from "@lib/site";
@@ -22,7 +23,7 @@ const vals = (fd: FormData, keys: string[]) => Object.fromEntries(keys.map((k) =
 const firstName = (n: string) => n.trim().split(/\s+/)[0] ?? "";
 
 /* ---------- sign up ---------- */
-export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
+async function signUpUnsafe(_: FormState, fd: FormData): Promise<FormState> {
   const values = vals(fd, ["name", "email"]);
   if (fd.get("company")) return { ok: false, message: "Something went wrong. Try again." }; // honeypot
   const parsed = signUpSchema.safeParse({ ...values, password: fd.get("password") });
@@ -40,7 +41,7 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
 }
 
 /* ---------- sign in ---------- */
-export async function signIn(_: FormState, fd: FormData): Promise<FormState> {
+async function signInUnsafe(_: FormState, fd: FormData): Promise<FormState> {
   const values = vals(fd, ["email"]);
   const parsed = signInSchema.safeParse({ email: fd.get("email"), password: fd.get("password") });
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error), values };
@@ -76,7 +77,7 @@ export async function signOut() {
 }
 
 /* ---------- password reset ---------- */
-export async function requestReset(_: FormState, fd: FormData): Promise<FormState> {
+async function requestResetUnsafe(_: FormState, fd: FormData): Promise<FormState> {
   const parsed = emailSchema.safeParse(fd.get("email"));
   if (!parsed.success) return { ok: false, errors: { email: "Enter a valid email address" }, values: vals(fd, ["email"]) };
   const done: FormState = { ok: true, message: `If ${parsed.data} has an account, we've sent a link to reset the password. It works for 1 hour.` };
@@ -96,7 +97,7 @@ export async function requestReset(_: FormState, fd: FormData): Promise<FormStat
   return done;
 }
 
-export async function resetPassword(_: FormState, fd: FormData): Promise<FormState> {
+async function resetPasswordUnsafe(_: FormState, fd: FormData): Promise<FormState> {
   const parsed = resetSchema.safeParse({ token: fd.get("token"), password: fd.get("password"), confirm: fd.get("confirm") });
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
   const row = await prisma.passwordResetToken.findUnique({ where: { id: hashToken(parsed.data.token) }, include: { user: true } });
@@ -113,7 +114,7 @@ export async function resetPassword(_: FormState, fd: FormData): Promise<FormSta
 }
 
 /* ---------- profile ---------- */
-export async function saveProfile(_: FormState, fd: FormData): Promise<FormState> {
+async function saveProfileUnsafe(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser({ allowIncomplete: true });
   const values = vals(fd, ["name", "phone", "seatingPref", "dietaryNotes"]);
   const parsed = profileSchema.safeParse({ ...values, marketingOptIn: fd.get("marketingOptIn") === "on" });
@@ -125,7 +126,7 @@ export async function saveProfile(_: FormState, fd: FormData): Promise<FormState
   return { ok: true, message: "Profile saved." };
 }
 
-export async function changePassword(_: FormState, fd: FormData): Promise<FormState> {
+async function changePasswordUnsafe(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser({ allowIncomplete: true });
   const parsed = changePasswordSchema.safeParse({ current: fd.get("current"), password: fd.get("password"), confirm: fd.get("confirm") });
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
@@ -170,7 +171,7 @@ export async function cancelMyReservation(fd: FormData) {
 }
 
 /* ---------- delete ---------- */
-export async function deleteAccount(_: FormState, fd: FormData): Promise<FormState> {
+async function deleteAccountUnsafe(_: FormState, fd: FormData): Promise<FormState> {
   const user = await getCurrentUser();
   if (!user) redirect("/signin");
   if (String(fd.get("confirmEmail") ?? "").trim().toLowerCase() !== user.email) {
@@ -183,4 +184,36 @@ export async function deleteAccount(_: FormState, fd: FormData): Promise<FormSta
   await prisma.user.delete({ where: { id: user.id } }); // sessions cascade; bookings keep their details but lose the link
   await endSession();
   redirect("/?notice=account-deleted");
+}
+
+/* ---------- exported actions ----------
+ * Each form action runs through guard(), so an unexpected failure shows a friendly message
+ * in the form (and keeps what was typed) instead of the error page.
+ */
+export async function signUp(prev: FormState, fd: FormData): Promise<FormState> {
+  return guard("signUp", () => signUpUnsafe(prev, fd), { ok: false, message: "We couldn't create your account just now. Please try again in a minute.", values: vals(fd, ["name", "email"]) });
+}
+
+export async function signIn(prev: FormState, fd: FormData): Promise<FormState> {
+  return guard("signIn", () => signInUnsafe(prev, fd), { ok: false, message: "We couldn't sign you in just now. Please try again in a minute.", values: vals(fd, ["email"]) });
+}
+
+export async function requestReset(prev: FormState, fd: FormData): Promise<FormState> {
+  return guard("requestReset", () => requestResetUnsafe(prev, fd), { ok: false, message: "We couldn't send the reset link just now. Please try again in a minute.", values: vals(fd, ["email"]) });
+}
+
+export async function resetPassword(prev: FormState, fd: FormData): Promise<FormState> {
+  return guard("resetPassword", () => resetPasswordUnsafe(prev, fd), { ok: false, message: "Something went wrong on our side. Please try again in a minute. Your password has not changed." });
+}
+
+export async function saveProfile(prev: FormState, fd: FormData): Promise<FormState> {
+  return guard("saveProfile", () => saveProfileUnsafe(prev, fd), { ok: false, message: "Your profile wasn't saved. Please try again in a minute.", values: vals(fd, ["name", "phone", "seatingPref", "dietaryNotes"]) });
+}
+
+export async function changePassword(prev: FormState, fd: FormData): Promise<FormState> {
+  return guard("changePassword", () => changePasswordUnsafe(prev, fd), { ok: false, message: "Something went wrong on our side. Please try again in a minute. Your password has not changed." });
+}
+
+export async function deleteAccount(prev: FormState, fd: FormData): Promise<FormState> {
+  return guard("deleteAccount", () => deleteAccountUnsafe(prev, fd), { ok: false, message: "Something went wrong on our side. Please try again in a minute. Your account has not been deleted." });
 }

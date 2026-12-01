@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@lib/seo";
+import { siteUrl } from "@lib/site";
+import { FaqJsonLd } from "@ui/json-ld";
 import Link from "next/link";
 import { PageHeader } from "@ui/page-header";
 import { getSettings } from "@lib/data";
 
 export const revalidate = 3600;
-export const metadata: Metadata = { title: "FAQ", description: "Answers about booking, hours, menu and visiting Fasana Café.", alternates: { canonical: "/faq" } };
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({ title: "FAQ", description: "Answers about booking, opening hours, parking, delivery and visiting Fasana Café in Bahria Town, Lahore.", path: "/faq" });
+}
 
 export default async function FaqPage() {
   const s = await getSettings();
@@ -22,6 +27,7 @@ export default async function FaqPage() {
   ];
   return (
     <>
+      <FaqJsonLd faqs={faqs} url={siteUrl} />
       <PageHeader eyebrow="Good to know" title="Questions, answered" intro="Everything about booking, visiting and ordering at Fasana.">
         <div className="mt-8 flex flex-wrap gap-3">
           <Link href="/reserve" className="btn-primary">Book a table</Link>

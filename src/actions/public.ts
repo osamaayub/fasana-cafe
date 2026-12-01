@@ -5,11 +5,12 @@ import { getCurrentUser } from "@lib/user-session";
 import { after } from "next/server";
 import { bookingReceivedEmail, emailConfigured, messageReceivedEmail, newsletterWelcomeEmail, sendEmail, staffAlertEmail } from "@lib/email";
 import { rateLimit } from "@lib/rate-limit";
+import { guard } from "@lib/safe-action";
 import { fieldErrors, messageSchema, reservationSchema, type FormState } from "@lib/validation";
 
 const toObj = (fd: FormData) => Object.fromEntries([...fd.entries()].map(([k, v]) => [k, String(v)]));
 
-export async function submitReservation(_: FormState, fd: FormData): Promise<FormState> {
+async function submitReservationUnsafe(_: FormState, fd: FormData): Promise<FormState> {
   const values = toObj(fd);
   if (values.company) return { ok: true, message: "Thanks!" }; // honeypot: silently drop bots
 
@@ -36,7 +37,7 @@ export async function submitReservation(_: FormState, fd: FormData): Promise<For
   return { ok: true, message: `Thanks ${r.name.split(" ")[0]}! We've received your request for ${r.guests} on ${r.date} at ${r.time}. We'll call or message ${r.phone} to confirm.${email && emailConfigured() ? ` A copy is on its way to ${email}.` : ""}${user ? " You can see it under My account." : ""}` };
 }
 
-export async function submitMessage(_: FormState, fd: FormData): Promise<FormState> {
+async function submitMessageUnsafe(_: FormState, fd: FormData): Promise<FormState> {
   const values = toObj(fd);
   if (values.company) return { ok: true, message: "Thanks!" };
 
@@ -55,7 +56,7 @@ export async function submitMessage(_: FormState, fd: FormData): Promise<FormSta
   return { ok: true, message: "Thanks for your message. We'll get back to you soon." };
 }
 
-export async function subscribeNewsletter(_: FormState, fd: FormData): Promise<FormState> {
+async function subscribeNewsletterUnsafe(_: FormState, fd: FormData): Promise<FormState> {
   if (fd.get("company")) return { ok: true, message: "You're on the list!" }; // honeypot
   const email = String(fd.get("email") ?? "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: "Please enter a valid email address." };
@@ -67,4 +68,20 @@ export async function subscribeNewsletter(_: FormState, fd: FormData): Promise<F
     after(async () => void (await sendEmail(await newsletterWelcomeEmail(email))));
   }
   return { ok: true, message: emailConfigured() ? "You're on the list. Check your inbox for a welcome email." : "You're on the list. See you soon." };
+}
+
+/* ---------- exported actions ----------
+ * Each form action runs through guard(), so an unexpected failure shows a friendly message
+ * in the form (and keeps what was typed) instead of the error page.
+ */
+export async function submitReservation(prev: FormState, fd: FormData): Promise<FormState> {
+  return guard("submitReservation", () => submitReservationUnsafe(prev, fd), { ok: false, message: "Sorry, we couldn't save your booking just now. Please try again in a minute, or call or WhatsApp us to book.", values: toObj(fd) });
+}
+
+export async function submitMessage(prev: FormState, fd: FormData): Promise<FormState> {
+  return guard("submitMessage", () => submitMessageUnsafe(prev, fd), { ok: false, message: "Sorry, your message didn't send. Please try again in a minute, or reach us on WhatsApp.", values: toObj(fd) });
+}
+
+export async function subscribeNewsletter(prev: FormState, fd: FormData): Promise<FormState> {
+  return guard("subscribeNewsletter", () => subscribeNewsletterUnsafe(prev, fd), { ok: false, message: "Couldn't sign you up just now. Please try again in a minute." });
 }

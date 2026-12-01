@@ -9,6 +9,7 @@ import { prisma } from "@lib/prisma";
 import { checkCredentials, requireAdmin } from "@lib/auth";
 import { SESSION_COOKIE, cookieOptions, createToken } from "@lib/session";
 import { rateLimit } from "@lib/rate-limit";
+import { guard } from "@lib/safe-action";
 import { slugify } from "@lib/format";
 import { bookingCancelledEmail, bookingConfirmedEmail, sendEmail } from "@lib/email";
 
@@ -16,7 +17,7 @@ const refreshSite = () => revalidatePath("/", "layout");
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
 /* ---------- auth ---------- */
-export async function login(_: { error?: string; email?: string }, fd: FormData): Promise<{ error?: string; email?: string }> {
+async function loginUnsafe(_: { error?: string; email?: string }, fd: FormData): Promise<{ error?: string; email?: string }> {
   if (!(await rateLimit("login", 8, 15 * 60 * 1000))) return { error: "Too many attempts. Try again in 15 minutes.", email: str(fd, "email") };
   if (!checkCredentials(str(fd, "email"), String(fd.get("password") ?? ""))) return { error: "Wrong email or password.", email: str(fd, "email") };
   const store = await cookies();
@@ -41,7 +42,7 @@ const itemSchema = z.object({
   sortOrder: z.coerce.number().int().default(0),
 });
 
-export async function saveItem(_: { error?: string }, fd: FormData): Promise<{ error?: string }> {
+async function saveItemUnsafe(_: { error?: string }, fd: FormData): Promise<{ error?: string }> {
   await requireAdmin();
   const parsed = itemSchema.safeParse({
     name: str(fd, "name"), description: str(fd, "description"), price: str(fd, "price"),
@@ -161,7 +162,7 @@ const settingsSchema = z.object({
   googleReviews: z.coerce.number().int().min(0),
 });
 
-export async function saveSettings(_: { error?: string; ok?: boolean }, fd: FormData): Promise<{ error?: string; ok?: boolean }> {
+async function saveSettingsUnsafe(_: { error?: string; ok?: boolean }, fd: FormData): Promise<{ error?: string; ok?: boolean }> {
   await requireAdmin();
   const raw = Object.fromEntries(Object.keys(settingsSchema.shape).map((k) => [k, str(fd, k)]));
   const parsed = settingsSchema.safeParse(raw);
@@ -176,4 +177,20 @@ export async function saveSettings(_: { error?: string; ok?: boolean }, fd: Form
   }
   refreshSite();
   return { ok: true };
+}
+
+/* ---------- exported actions ----------
+ * Each form action runs through guard(), so an unexpected failure shows a friendly message
+ * in the form (and keeps what was typed) instead of the error page.
+ */
+export async function login(prev: { error?: string; email?: string }, fd: FormData): Promise<{ error?: string; email?: string }> {
+  return guard("login", () => loginUnsafe(prev, fd), { error: "Couldn't sign in right now. Try again in a minute.", email: str(fd, "email") });
+}
+
+export async function saveItem(prev: { error?: string }, fd: FormData): Promise<{ error?: string }> {
+  return guard("saveItem", () => saveItemUnsafe(prev, fd), { error: "Couldn't save the dish. Nothing was changed. Try again in a minute." });
+}
+
+export async function saveSettings(prev: { error?: string; ok?: boolean }, fd: FormData): Promise<{ error?: string; ok?: boolean }> {
+  return guard("saveSettings", () => saveSettingsUnsafe(prev, fd), { error: "Couldn't save the settings. Try again in a minute. If it keeps failing, check the database connection." });
 }

@@ -30,6 +30,8 @@ async function main() {
       address: "Sector C Commercial Area, Bahria Town, Lahore 53720, Pakistan",
       phone: "+92 300 5258219",
       whatsapp: "923005258219",
+      instagram: SOCIAL.instagram,
+      facebook: SOCIAL.facebook,
       foodpandaUrl: "https://www.foodpanda.pk/restaurant/fokv/fasana-cafe-bahria-town",
       mapsUrl: "https://www.google.com/maps/search/?api=1&query=Fasana%20Caf%C3%A9%2C%20Bahria%20Town%2C%20Lahore&query_place_id=ChIJoSEWbdL_GDkR0bxe3ADJ6TA",
       mapEmbedQuery: "Fasana Café, Sector C, Bahria Town, Lahore",
@@ -65,6 +67,20 @@ async function main() {
 
   await seedMenu();
   await fillMissingPhotos();
+  await fillMissingSocials();
+}
+
+/** Fasana's official social accounts (the Instagram bio lists the same phone as the site). */
+const SOCIAL = {
+  instagram: "https://www.instagram.com/fasanabyreadings/",
+  facebook: "https://www.facebook.com/Fasanabyreadings/",
+};
+
+/** Adds the social links to an existing database if they're still empty. Never replaces links set in Admin. */
+async function fillMissingSocials() {
+  const ig = await prisma.settings.updateMany({ where: { id: 1, instagram: "" }, data: { instagram: SOCIAL.instagram } });
+  const fb = await prisma.settings.updateMany({ where: { id: 1, facebook: "" }, data: { facebook: SOCIAL.facebook } });
+  if (ig.count || fb.count) console.log("Added social links");
 }
 
 /** Gives a stock photo to any built-in dish that still has none. Never replaces a photo set in Admin. */

@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@lib/seo";
+import { siteUrl } from "@lib/site";
+import { JsonLd, breadcrumbs } from "@ui/json-ld";
 import { getSettings } from "@lib/data";
 import { ContactForm } from "@ui/contact-form";
 import { MapEmbed } from "@ui/map-embed";
@@ -7,7 +10,9 @@ import { PageHeader } from "@ui/page-header";
 import { Chat, Phone, Pin } from "@ui/icons";
 
 export const revalidate = 3600;
-export const metadata: Metadata = { title: "Contact", description: "Call, WhatsApp or message Fasana Café.", alternates: { canonical: "/contact" } };
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({ title: "Contact", description: "Call, WhatsApp or message Fasana Café in Bahria Town, Lahore. Address, map and directions.", path: "/contact" });
+}
 
 export default async function ContactPage() {
   const s = await getSettings();
@@ -19,6 +24,7 @@ export default async function ContactPage() {
   ];
   return (
     <>
+      <JsonLd data={breadcrumbs(siteUrl, [["Contact", "/contact"]])} />
       <PageHeader eyebrow="Get in touch" title="Say hello" intro="Questions, private events, feedback or a book you're looking for. Pick whatever's easiest.">
         <div className="mt-10 grid gap-3 sm:grid-cols-3">
           {ways.map((w) => (
