@@ -10,18 +10,36 @@ const serif = localFont({ src: "./fonts/instrument-serif-latin-400-normal.woff2"
 const nastaliq = localFont({ src: "./fonts/nastaliq-fasana.woff2", variable: "--font-nastaliq", display: "block", weight: "700" });
 
 
+// Defaults used only if the database can't be reached, so a database outage never breaks the page head.
+const fallback = {
+  name: "Fasana Café",
+  tagline: "Café, kitchen and bookstore in Bahria Town, Lahore",
+  heroSubtitle: "A book-themed café above the Readings bookstore in Bahria Town, Lahore. Coffee, food and books in one room.",
+  heroImage: "",
+};
+
+async function settingsForMetadata() {
+  try {
+    return await getSettings();
+  } catch (err) {
+    console.error("metadata: settings unavailable, using defaults", err);
+    return fallback;
+  }
+}
+
 export async function generateMetadata(): Promise<Metadata> {
-  const s = await getSettings();
+  const s = await settingsForMetadata();
   const title = `${s.name} | ${s.tagline}`;
   return {
     metadataBase: new URL(siteUrl),
     title: { default: title, template: `%s | ${s.name}` },
     description: s.heroSubtitle,
+    applicationName: s.name,
     openGraph: {
-      title, description: s.heroSubtitle, type: "website", locale: "en_PK", siteName: s.name,
+      title, description: s.heroSubtitle, type: "website", locale: "en_PK", siteName: s.name, url: "/",
       images: s.heroImage ? [{ url: s.heroImage, width: 2400, height: 1350, alt: s.name }] : undefined,
     },
-    twitter: { card: "summary_large_image", title, description: s.heroSubtitle, images: s.heroImage ? [s.heroImage] : undefined },
+    twitter: { card: s.heroImage ? "summary_large_image" : "summary", title, description: s.heroSubtitle, images: s.heroImage ? [s.heroImage] : undefined },
     alternates: { canonical: "/" },
   };
 }

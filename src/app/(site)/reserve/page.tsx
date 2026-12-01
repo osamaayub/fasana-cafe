@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@lib/seo";
+import { siteUrl } from "@lib/site";
+import { JsonLd, breadcrumbs } from "@ui/json-ld";
 import { getHours, getSettings } from "@lib/data";
 import { ReservationForm } from "@ui/reservation-form";
 import { SectionImage } from "@ui/section-image";
@@ -7,7 +10,9 @@ import { OpenBadge } from "@ui/open-badge";
 import { Calendar, Chat, Check } from "@ui/icons";
 
 export const revalidate = 3600;
-export const metadata: Metadata = { title: "Book a table", description: "Book a table at Fasana Café, Bahria Town.", alternates: { canonical: "/reserve" } };
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({ title: "Book a table", description: "Book a table at Fasana Café in Bahria Town, Lahore. Pick a time online and we'll confirm by call or WhatsApp.", path: "/reserve" });
+}
 
 const steps = [
   { icon: Calendar, title: "Pick a time", body: "Today, tomorrow, or any day — slots update live." },
@@ -20,6 +25,7 @@ export default async function ReservePage({ searchParams }: { searchParams: Prom
   const tel = s.phone.replace(/\s/g, "");
   return (
     <div className="relative overflow-hidden">
+      <JsonLd data={breadcrumbs(siteUrl, [["Book a table", "/reserve"]])} />
       <div aria-hidden className="pointer-events-none absolute -left-40 -top-40 h-[32rem] w-[40rem] rounded-full bg-glow blur-3xl" />
       <div className="container-x relative grid gap-10 pb-20 pt-12 lg:grid-cols-[1fr_1.5fr] lg:gap-14 lg:pt-16">
         <div className="lg:sticky lg:top-24 lg:self-start">

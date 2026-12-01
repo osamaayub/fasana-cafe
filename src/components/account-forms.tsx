@@ -20,6 +20,7 @@ export function ProfileForm({ profile, from }: { profile: Profile; from: "setup"
     <form action={action} onInput={onInput} className="space-y-6" noValidate>
       <input type="hidden" name="from" value={from} />
       <Notice msg={state.ok ? state.message : undefined} />
+      <Alert msg={!state.ok ? state.message : undefined} />
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Name" name="name" error={e.name}>
           <IconInput icon={User}>

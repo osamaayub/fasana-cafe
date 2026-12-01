@@ -1,15 +1,21 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@lib/seo";
+import { siteUrl } from "@lib/site";
+import { MenuJsonLd } from "@ui/json-ld";
 import { getHours, getMenu, getSettings } from "@lib/data";
 import { MenuBrowser } from "@ui/menu-browser";
 import { OpenBadge } from "@ui/open-badge";
 
 export const revalidate = 3600;
-export const metadata: Metadata = { title: "Menu", description: "Soups, mains, pasta, sandwiches, desserts and drinks.", alternates: { canonical: "/menu" } };
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({ title: "Menu", description: "Fasana Café menu with prices in PKR: soups, mains, pasta, sandwiches, desserts, coffee and drinks. Bahria Town, Lahore.", path: "/menu" });
+}
 
 export default async function MenuPage() {
   const [categories, s, hours] = await Promise.all([getMenu(), getSettings(), getHours()]);
   return (
     <>
+      <MenuJsonLd categories={categories} url={siteUrl} name={s.name} />
       <header className="relative overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute -left-40 -top-48 h-[30rem] w-[40rem] rounded-full bg-glow blur-3xl" />
         <div className="container-x relative py-14 md:py-20">

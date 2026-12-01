@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@lib/seo";
 import Link from "next/link";
 import { PageHeader } from "@ui/page-header";
 import { getSettings } from "@lib/data";
 
 export const revalidate = 3600;
-export const metadata: Metadata = {
-  title: "Privacy policy",
-  description: "What Fasana Café collects when you book, sign in or contact us, why we keep it, and how to delete it.",
-  alternates: { canonical: "/privacy" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({
+    title: "Privacy policy",
+    description: "What Fasana Café collects when you book, sign in or contact us, why we keep it, and how to delete it.",
+    path: "/privacy",
+  });
+}
 
 const UPDATED = "27 November 2026";
 

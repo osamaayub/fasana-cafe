@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@lib/seo";
+import { siteUrl } from "@lib/site";
+import { JsonLd, breadcrumbs } from "@ui/json-ld";
 import Link from "next/link";
 import { getHighlights, getSettings } from "@lib/data";
 import { PageHeader } from "@ui/page-header";
@@ -6,13 +9,16 @@ import { SectionImage } from "@ui/section-image";
 import { iconFor } from "@ui/icons";
 
 export const revalidate = 3600;
-export const metadata: Metadata = { title: "Our story", alternates: { canonical: "/about" } };
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({ title: "Our story", description: "The story of Fasana Café, a book-themed café, kitchen and bookstore above Readings in Bahria Town, Lahore.", path: "/about" });
+}
 
 export default async function AboutPage() {
   const [s, highlights] = await Promise.all([getSettings(), getHighlights()]);
   const [first, ...rest] = s.about.split(/\n{2,}/);
   return (
     <>
+      <JsonLd data={breadcrumbs(siteUrl, [["Our story", "/about"]])} />
       <PageHeader title="Our story" eyebrow="Since day one" />
       <div className="container-x pb-24">
         <SectionImage
